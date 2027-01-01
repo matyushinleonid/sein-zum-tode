@@ -158,30 +158,30 @@ def presenter(randomizer: RandomizerMemory) -> NotificationMessagePresenter:
 
 
 @pytest.mark.parametrize(
-    ("message_draw", "emoji_draw", "expected_tier", "expected_prelude"),
+    ("draw", "expected_tier", "expected_prelude"),
     [
-        (0.0, 0.99, NotificationTier.MYTHIC, "👑 Mythic!"),
-        (0.01, 0.99, NotificationTier.EPIC, "🌟 Epic!"),
-        (0.9, 0.01, NotificationTier.RARE, "✨ Rare!"),
-        (0.9, 0.1, NotificationTier.LUCKY, "🍀 Lucky!"),
-        (0.9, 0.9, None, None),
+        (0.0, NotificationTier.MYTHIC, "👑 Mythic!"),
+        (0.01, NotificationTier.EPIC, "🌟 Epic!"),
+        (0.03, NotificationTier.OMEN, "☄️ Omen!"),
+        (0.08, NotificationTier.RARE, "✨ Rare!"),
+        (0.15, NotificationTier.LUCKY, "🍀 Lucky!"),
+        (0.22, None, None),
     ],
 )
-def test_selects_mutually_exclusive_reward_tiers(
-    message_draw: float,
-    emoji_draw: float,
+def test_selects_the_reward_and_prelude_from_one_tier_draw(
+    draw: float,
     expected_tier: NotificationTier | None,
     expected_prelude: str | None,
 ) -> None:
     randomizer = RandomizerMemory(
         values={
-            "message_tier": message_draw,
-            "emoji_tier": emoji_draw,
+            "message_tier": draw,
             "rare_direction": 0.25,
             "lucky_direction": 0.25,
         },
         indexes={
             "base_text": 0,
+            "omen_kind": 1,
             "epic_variant": 0,
             "mythic_variant": 0,
             "rare_ltr_walk": 0,
@@ -195,10 +195,15 @@ def test_selects_mutually_exclusive_reward_tiers(
 
     actual = presenter(randomizer).render(locale="ru", days_left=120, seed="reward-120")
 
-    assert (actual.tier, actual.prelude_text) == (
+    assert (
+        actual.tier,
+        actual.prelude_text,
+        randomizer.events.count(("value", "reward-120", "message_tier")),
+    ) == (
         expected_tier,
         expected_prelude,
-    ), "notification reward probabilities did not produce the configured exclusive tier"
+        1,
+    ), "a notification must select its reward and prelude with one tier draw"
 
 
 @pytest.mark.parametrize(
@@ -215,7 +220,7 @@ def test_selects_default_and_natural_text_with_equal_index_space(
 ) -> None:
     actual = presenter(
         RandomizerMemory(
-            values={"message_tier": 0.99, "emoji_tier": 0.99},
+            values={"message_tier": 0.99},
             indexes={"base_text": base_index},
         )
     ).render(
@@ -371,7 +376,7 @@ def test_uses_default_locale_plural_rules_for_an_unknown_locale() -> None:
         content=BotContents.debug(),
         number_speller=NumberSpellerMemory(words={}),
         randomizer=RandomizerMemory(
-            values={"message_tier": 0.99, "emoji_tier": 0.99},
+            values={"message_tier": 0.99},
             indexes={"base_text": 0},
         ),
     )
@@ -393,20 +398,20 @@ def test_derives_repeatable_independent_values_from_a_notification_seed() -> Non
 
     actual = (
         subject.value("response-47", "message_tier"),
-        subject.value("response-47", "emoji_tier"),
+        subject.value("response-47", "lucky_direction"),
         subject.index("response-47", "walk", 29),
     )
 
     assert actual == (
         subject.value("response-47", "message_tier"),
-        subject.value("response-47", "emoji_tier"),
+        subject.value("response-47", "lucky_direction"),
         subject.index("response-47", "walk", 29),
     ), "notification retry produced different pseudo-random choices for the same seed"
 
 
 def omen_randomizer(*, omen_kind: int, mini_witch: int = 1) -> RandomizerMemory:
     return RandomizerMemory(
-        values={"message_tier": 0.03, "emoji_tier": 0.9},
+        values={"message_tier": 0.03},
         indexes={
             "base_text": 0,
             "omen_kind": omen_kind,
@@ -438,7 +443,7 @@ def test_appends_an_omen_line_to_the_ordinary_countdown() -> None:
 def test_morphs_only_a_few_characters_for_the_other_omen_variant() -> None:
     actual = presenter(
         RandomizerMemory(
-            values={"message_tier": 0.03, "emoji_tier": 0.9},
+            values={"message_tier": 0.03},
             indexes={
                 "base_text": 0,
                 "omen_kind": 0,

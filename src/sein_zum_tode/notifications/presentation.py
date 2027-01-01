@@ -89,7 +89,9 @@ class NotificationMessagePresenter:
     ) -> RenderedNotification:
         locale_name = locale if locale in self._content.locales else self._content.default_locale
         notification = self._content.localized(locale_name).notification
-        tier = sample or self._tier(seed)
+        tier = sample or self._content.notification_rewards.tier_for(
+            self._randomizer.value(seed, "message_tier")
+        )
         selected = self._text(notification, tier, seed)
         displayed_days: int | str = days_left
         if selected.number_style == NotificationNumberStyle.WORDS:
@@ -128,25 +130,6 @@ class NotificationMessagePresenter:
             variant_id=selected.variant_id,
             tier=tier,
         )
-
-    def _tier(self, seed: str) -> NotificationTier | None:
-        rewards = self._content.notification_rewards
-        message = self._randomizer.value(seed, "message_tier")
-        if message < rewards.mythic.probability:
-            return NotificationTier.MYTHIC
-        if message < rewards.mythic.probability + rewards.epic.probability:
-            return NotificationTier.EPIC
-        if (
-            message
-            < rewards.mythic.probability + rewards.epic.probability + rewards.omen.probability
-        ):
-            return NotificationTier.OMEN
-        emoji = self._randomizer.value(seed, "emoji_tier")
-        if emoji < rewards.rare.probability:
-            return NotificationTier.RARE
-        if emoji < rewards.rare.probability + rewards.lucky.probability:
-            return NotificationTier.LUCKY
-        return None
 
     def _text(
         self,
