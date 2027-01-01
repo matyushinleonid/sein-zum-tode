@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+from decimal import Decimal
 from enum import StrEnum
 from pathlib import Path
 from string import Formatter
@@ -241,11 +243,27 @@ class NotificationRewards(BaseModel):
 
     @model_validator(mode="after")
     def validate_probabilities(self) -> Self:
-        if self.lucky.probability + self.rare.probability > 1:
-            raise ValueError("notification emoji tier probabilities must not exceed one")
-        if self.epic.probability + self.mythic.probability + self.omen.probability > 1:
-            raise ValueError("notification message tier probabilities must not exceed one")
+        if sum(probability for _, probability in self._probabilities()) > 1:
+            raise ValueError("notification tier probabilities must not exceed one in total")
         return self
+
+    def tier_for(self, draw: float) -> NotificationTier | None:
+        threshold = Decimal(0)
+        for tier, probability in self._probabilities():
+            threshold += probability
+            if draw < float(threshold):
+                return tier
+        return None
+
+    def _probabilities(self) -> Iterator[tuple[NotificationTier, Decimal]]:
+        for tier, probability in (
+            (NotificationTier.MYTHIC, self.mythic.probability),
+            (NotificationTier.EPIC, self.epic.probability),
+            (NotificationTier.OMEN, self.omen.probability),
+            (NotificationTier.RARE, self.rare.probability),
+            (NotificationTier.LUCKY, self.lucky.probability),
+        ):
+            yield tier, Decimal(str(probability))
 
 
 class QuestionContent(BaseModel):

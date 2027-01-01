@@ -1,3 +1,4 @@
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -22,6 +23,7 @@ from sein_zum_tode.bot.content import (
     NotificationSettingsContent,
     NotificationTextForms,
     NotificationTextVariant,
+    NotificationTier,
     PredictionContent,
     QuestionContent,
     QuestionnaireContent,
@@ -376,25 +378,37 @@ def test_rejects_duplicate_emoji_within_one_reward_tier() -> None:
         )
 
 
-def test_rejects_reward_probabilities_that_cannot_be_mutually_exclusive() -> None:
-    rewards = notification_rewards()
+def rewards_with_omen_probability(probability: float) -> NotificationRewards:
+    return NotificationRewards(
+        lucky=emoji_pool(probability=0.055, first_id=127, prelude="🍀 Lucky!"),
+        rare=emoji_pool(probability=0.035, first_id=137, prelude="✨ Rare!"),
+        omen=NotificationOmenPool(probability=probability, prelude="☄️ Omen!"),
+        epic=NotificationEpicPool(probability=0.02, prelude="🌟 Epic!"),
+        mythic=NotificationMythicPool(probability=0.006, prelude="👑 Mythic!"),
+    )
 
-    with pytest.raises(ValidationError):
-        NotificationRewards(
-            lucky=rewards.lucky.model_copy(update={"probability": 0.8}),
-            rare=rewards.rare.model_copy(update={"probability": 0.3}),
-            omen=rewards.omen,
-            epic=rewards.epic,
-            mythic=rewards.mythic,
-        )
-    with pytest.raises(ValidationError):
-        NotificationRewards(
-            lucky=rewards.lucky,
-            rare=rewards.rare,
-            omen=rewards.omen,
-            epic=rewards.epic.model_copy(update={"probability": 0.8}),
-            mythic=rewards.mythic.model_copy(update={"probability": 0.3}),
-        )
+
+@pytest.mark.parametrize("omen_slots", [90, 884])
+def test_omen_probability_only_changes_the_share_of_plain_notifications(omen_slots: int) -> None:
+    rewards = rewards_with_omen_probability(omen_slots / 1000)
+
+    actual = Counter(rewards.tier_for(slot / 1000) for slot in range(1000))
+
+    assert actual == Counter(
+        {
+            NotificationTier.MYTHIC: 6,
+            NotificationTier.EPIC: 20,
+            NotificationTier.OMEN: omen_slots,
+            NotificationTier.RARE: 35,
+            NotificationTier.LUCKY: 55,
+            None: 884 - omen_slots,
+        }
+    ), "each tier must occupy its configured fraction of the full draw range"
+
+
+def test_rejects_a_combined_reward_probability_above_one() -> None:
+    with pytest.raises(ValidationError, match="notification tier probabilities"):
+        rewards_with_omen_probability(0.885)
 
 
 def test_rejects_an_empty_mythic_reward_variant() -> None:

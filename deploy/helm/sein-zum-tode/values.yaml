@@ -84,7 +84,7 @@ botContent:
         - "Im Wind sich fröstelnd blaue Astern neigen."
   notification_rewards:
     lucky:
-      probability: 0.05
+      probability: 0.055
       prelude: "🍀 Lucky!"
       rtl_walk_ids:
         - "5465469325815074451"
@@ -133,7 +133,7 @@ botContent:
       ltr_arrow_emoji: ["➡️"]
       dead_emoji: ["☠️", "⚰️", "😵", "💀"]
     rare:
-      probability: 0.03
+      probability: 0.035
       prelude: "✨ Rare!"
       rtl_walk_ids:
         - "5337276388959330956"
